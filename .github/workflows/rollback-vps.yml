@@ -1,0 +1,33 @@
+name: Rollback VPS Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      service_name:
+        required: true
+        type: string
+        description: Name of the service to roll back
+      image_tag:
+        required: true
+        type: string
+        description: Image tag to deploy (e.g. sha-a1b2c3d)
+
+permissions: {}
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.VPS_SSH_KEY }}
+
+      - name: Deploy specific version
+        run: |
+          ssh-keyscan ${{ secrets.VPS_HOST }} >> ~/.ssh/known_hosts
+          ssh ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} "
+            cd /opt/services/${{ inputs.service_name }} &&
+            echo ${{ secrets.GHCR_TOKEN }} | docker login ghcr.io -u ${{ github.repository_owner }} --password-stdin &&
+            IMAGE_TAG=${{ inputs.image_tag }} docker compose pull &&
+            IMAGE_TAG=${{ inputs.image_tag }} docker compose up -d --remove-orphans
+          "
